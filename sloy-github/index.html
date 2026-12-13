@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>Слой — визуальный редактор</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="ui.css">
+  <script defer src="assets/icons.js"></script>
+  <script defer src="assets/media.js"></script>
+  <script defer src="js/page.js"></script>
+  <script defer src="js/archive.js"></script>
+  <script defer src="js/checks.js"></script>
+  <script defer src="js/dialogs.js"></script>
+  <script defer src="js/editor.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="project row">
+      <button onclick="about()" class="brand row" aria-label="Слой. О прототипе"><img src="assets/logo.svg" alt=""><b>Слой</b></button>
+      <i class="divider"></i>
+      <button id="title" class="row" onclick="projectDialog()"><span id="projectName"></span><i data-icon="ChevronDown"></i></button>
+      <span class="save row" id="saved" role="status"></span>
+    </div>
+    <nav class="mode row" aria-label="Режим работы">
+      <button id="editMode" aria-pressed="true" onclick="setMode('edit')"><i data-icon="MousePointer2"></i>Редактор</button>
+      <button id="codeMode" aria-pressed="false" onclick="setMode('code')"><i data-icon="CodeXml"></i>Код</button>
+    </nav>
+    <div class="actions row">
+      <div class="row history">
+        <button id="undo" class="square" title="Отменить (Ctrl + Z)" onclick="travel(-1)"><i data-icon="Undo2"></i></button>
+        <button id="redo" class="square" title="Повторить (Ctrl + Shift + Z)" onclick="travel(1)"><i data-icon="Redo2"></i></button>
+      </div>
+      <i class="divider"></i>
+      <button id="preview" class="btn" aria-label="Предпросмотр" title="Предпросмотр" onclick="previewPage()"><i data-icon="Eye"></i><span>Просмотр</span></button>
+      <button id="export" class="btn primary" aria-label="Экспорт" onclick="exportDialog()"><i data-icon="Download"></i><span>Экспорт</span></button>
+    </div>
+  </header>
+  <main>
+    <div id="shade" onclick="drawer('')" hidden></div>
+    <aside class="left" aria-label="Слои страницы">
+      <div class="panel-top row">
+        <h2 class="row"><i data-icon="Layers"></i>Слои</h2>
+        <button id="fold" class="square" title="Свернуть все слои" onclick="foldTree()"><i data-icon="ChevronsDownUp"></i></button>
+        <button class="square hide-left" onclick="drawer('')" title="Закрыть слои"><i data-icon="X"></i></button>
+      </div>
+      <div class="left-content">
+        <button class="btn upload" onclick="importDialog()"><i data-icon="Upload"></i>Загрузить макет</button>
+        <div id="tree"></div>
+        <div class="reference">
+          <div class="row between"><h3>Исходный макет</h3><button class="square" onclick="referenceDialog()" title="Открыть исходник"><i data-icon="Maximize2"></i></button></div>
+          <button class="thumb" id="thumb" onclick="referenceDialog()"><img alt="Открыть исходный макет" id="thumbImage"></button>
+          <div class="row file"><i data-icon="FileImage"></i><span id="filename"></span></div>
+        </div>
+      </div>
+      <button onclick="about()" class="about"><i data-icon="CircleHelp"></i>О прототипе<span>Демо</span></button>
+    </aside>
+    <section class="center" aria-label="Рабочая область">
+      <div class="toolbar row">
+        <button class="square show-left" title="Слои" onclick="drawer('left')"><i data-icon="Layers"></i></button>
+        <div class="row tools">
+          <button class="square" title="Выделение (V)" id="select" aria-pressed="true" onclick="setPan(false)"><i data-icon="MousePointer2"></i></button>
+          <button class="square" title="Перемещение холста (H)" id="hand" aria-pressed="false" onclick="setPan(true)"><i data-icon="Hand"></i></button>
+        </div>
+        <div class="row" id="devices" aria-label="Ширина страницы"></div>
+        <div class="row zoom">
+          <button class="square" title="Уменьшить" onclick="changeZoom(-1)"><i data-icon="Minus"></i></button>
+          <button id="percent" title="Вписать по ширине" onclick="fitZoom()"></button>
+          <button class="square" title="Увеличить" onclick="changeZoom(1)"><i data-icon="Plus"></i></button>
+        </div>
+        <button class="square show-right" title="Свойства и проверка" onclick="drawer('right')"><i data-icon="SlidersHorizontal"></i></button>
+      </div>
+      <div id="workspace">
+        <div id="mat">
+          <div id="paper">
+            <iframe title="Редактируемая страница" id="canvas" sandbox="allow-same-origin"></iframe>
+            <div id="selection" hidden>
+              <span id="tag" title="Потяните метку, чтобы переместить слой"></span>
+              <i></i><i></i><i></i><i></i>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="codeView" hidden>
+        <div class="row code-nav">
+          <button onclick="changeFile('html')" id="htmlFile">index.html</button>
+          <button onclick="changeFile('css')" id="cssFile">style.css</button>
+          <button onclick="copyCode()" class="square" title="Скопировать код"><i data-icon="Copy"></i></button>
+        </div>
+        <pre tabindex="0"><code id="source"></code></pre>
+      </div>
+    </section>
+    <aside class="right" aria-label="Инспектор элемента">
+      <div class="tabs row panel-top">
+        <button id="propsTab" onclick="tab('props')" aria-pressed="true">Свойства</button>
+        <button id="checksTab" onclick="tab('checks')" aria-pressed="false">Проверка <span id="count" hidden></span></button>
+        <button class="square show-right" onclick="drawer('')" title="Закрыть свойства"><i data-icon="X"></i></button>
+      </div>
+      <div id="inspector"></div>
+      <div class="run"><button id="run" class="btn" onclick="runChecks(true)"><i data-icon="ScanLine"></i>Проверить макет</button></div>
+    </aside>
+  </main>
+  <nav class="phone row" aria-label="Инструменты">
+    <button onclick="drawer('left')"><i data-icon="Layers"></i>Слои</button>
+    <button id="phoneMode" onclick="setMode(mode==='edit'?'code':'edit')"><i data-icon="CodeXml"></i>Код</button>
+    <button onclick="tab('props');drawer('right')"><i data-icon="SlidersHorizontal"></i>Свойства</button>
+    <button onclick="tab('checks');drawer('right')"><i data-icon="ScanLine"></i>Проверка<span id="smallCount" hidden></span></button>
+  </nav>
+  <dialog id="dialog" aria-labelledby="modalHeading"></dialog>
+  <input type="file" id="imageFile" accept="image/png,image/jpeg" hidden>
+  <div id="toast" role="status" hidden></div>
+  <div id="lab" aria-hidden="true"></div>
+  <noscript>Включите JavaScript в браузере для работы редактора.</noscript>
+</body>
+</html>
