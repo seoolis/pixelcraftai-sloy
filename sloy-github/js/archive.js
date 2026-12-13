@@ -42,7 +42,10 @@ function zipFiles(entries) {
 function downloadSite(){
   const {html,css}=pageSource(project,true);
   const items={'index.html':html,'style.css':css};
-  for(const id of photos) items['assets/'+assetFile(project,id)]=bytes(project.items[id].asset||mediaFiles[files[id]]);
+  for(const id of photos){
+    if(project.kind==='scan')items['assets/'+id+'.jpg']=bytes(project.items[id].asset||project.resources[id]);
+    else items['assets/'+assetFile(project,id)]=bytes(project.items[id].asset||mediaFiles[files[id]]);
+  }
   for(const [file,data] of Object.entries(mediaFiles)){
     if(/\.(ttf|txt)$/.test(file)) items['assets/'+file]=bytes(data);
   }

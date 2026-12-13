@@ -16,7 +16,7 @@ function inspectDOM(doc,width){
       found.push({id:node.id,type:'overflow',width,pixels:Math.ceil(over)});
       outside.add(node);
     }
-    if(['action','contact'].includes(node.id) && node.scrollWidth>node.clientWidth+1){
+    if((node.matches('.cta')||['action','contact'].includes(node.id)) && node.scrollWidth>node.clientWidth+1){
       found.push({id:node.id,type:'clip',width,pixels:node.scrollWidth-node.clientWidth});
     }
   }
@@ -103,12 +103,38 @@ function jumpTo(index){
 }
 function helpFix(id){
   const el=project.items[id];
+  if(project.kind==='scan'){
+    const r=report?.find(item=>item.id===id);
+    if(!r||outdated)return '';
+    return `<div class="notice"><strong>${problemName(r)} · ${r.width} px</strong>
+      <p>${r.type==='clip'?'Увеличьте ширину кнопки или уменьшите размер шрифта.':'Проверьте сдвиг по горизонтали и ширину блока.'}</p>
+      <button class="btn" onclick="fixImported()">Подогнать блок</button></div>`;
+  }
   if(!mobility.includes(id)||!el.mobileWidth) return '';
   const issue=report?.find(item=>item.id===id);
   if(!issue) return '';
   return `<div class="notice"><strong>${problemName(issue)} · ${issue.width} px</strong>
     <p>Для телефона задана ширина ${el.mobileWidth} px. Разрешите браузеру подобрать её автоматически.</p>
     <button class="btn" onclick="autoWidth()">Исправить ширину</button></div>`;
+}
+function fixImported(){
+  const f=project.items[selected];
+  record();
+  f.x=0;
+  if(f.role==='button'){
+    f.mobileWidth=0;
+    const ctx=drawSurface(2,2);
+    ctx.font=`${f.weight} ${f.size}px ${f.font}`;
+    const needed=ctx.measureText(f.text).width+f.size*1.3+Math.max(f.tracking,0)*f.text.length;
+    f.width=Math.min(project.width,Math.ceil(Math.max(needed,f.width)));
+    if(needed>f.width)f.size=Math.max(8,Math.floor(f.size*f.width/needed));
+  }
+  if('width' in f){
+    f.width=Math.min(f.width,project.width);
+    f.left=cap(f.left,0,project.width-f.width);
+  }
+  changed();renderInspector();
+  toast('Проверьте результат ещё раз');
 }
 function autoWidth(){
   changeField('mobileWidth',0);

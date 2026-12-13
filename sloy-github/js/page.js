@@ -20,7 +20,7 @@ const localFont = document.createElement('style');
 localFont.textContent = fontCSS(f=>localURLs[f]);
 document.head.append(localFont);
 
-const layers = {
+const demoLayers = {
   header: ['Шапка сайта','PanelTop','header',['brand','menu','contact']],
   brand: ['Логотип','Type','a'], menu:['Навигация','Text','nav'], contact:['Связаться','RectangleHorizontal','a'],
   hero: ['Главный экран','SquareDashed','section',['headline','intro','action','background']],
@@ -36,9 +36,13 @@ const layers = {
   footer:['Подвал','PanelBottom','footer',['footerTitle','email']],
   footerTitle:['Подпись','Type','p'], email:['Эл. почта','Type','a']
 };
-const groups = Object.keys(layers).filter(k=>layers[k][3]);
-const roots = groups.filter(k=>k!=='cards');
-const photos = ['background','lake','peak','valley'];
+let layers,groups,roots,photos;
+function useProjectLayers(p){
+  layers=p.kind==='scan'?scannedLayers(p):demoLayers;
+  groups=Object.keys(layers).filter(k=>layers[k][3]);
+  roots=groups.filter(k=>k!=='cards');
+  photos=Object.keys(layers).filter(k=>layers[k][2]==='img');
+}
 const routes = ['lake','peak','valley'];
 const mobility = ['action','cards'];
 const files = {background:'altai.webp',lake:'lake.webp',peak:'peak.webp',valley:'valley.webp'};
@@ -73,6 +77,7 @@ function assetFile(p,k){
   return p.items[k].asset ? k+'.jpg' : files[k];
 }
 function pageSource(p,external=false){
+  if(p.kind==='scan')return scanSource(p,external);
   const c=p.items;
   const src=k=> external?'assets/'+assetFile(p,k):c[k].asset||localURLs[files[k]];
   const txt=k=>escapeHTML(c[k].text);

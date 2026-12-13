@@ -10,6 +10,9 @@
   <script defer src="assets/icons.js"></script>
   <script defer src="assets/media.js"></script>
   <script defer src="js/page.js"></script>
+  <script defer src="js/ocr.js"></script>
+  <script defer src="js/scan.js"></script>
+  <script defer src="js/compose.js"></script>
   <script defer src="js/archive.js"></script>
   <script defer src="js/checks.js"></script>
   <script defer src="js/dialogs.js"></script>
@@ -47,6 +50,7 @@
       </div>
       <div class="left-content">
         <button class="btn upload" onclick="importDialog()"><i data-icon="Upload"></i>Загрузить макет</button>
+        <p id="scanSummary" hidden></p>
         <div id="tree"></div>
         <div class="reference">
           <div class="row between"><h3>Исходный макет</h3><button class="square" onclick="referenceDialog()" title="Открыть исходник"><i data-icon="Maximize2"></i></button></div>

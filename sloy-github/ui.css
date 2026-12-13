@@ -203,6 +203,16 @@ dialog.big{width:94vw;height:92dvh}
 .dropzone small{color:var(--muted);font-size:.8rem}
 .dropzone img{max-height:150px;max-width:100%;border-radius:6px;object-fit:contain}
 .dropzone.over{background:var(--soft)}
+#scanSummary{margin:0 17px 10px;display:flex;justify-content:space-around;align-items:center;padding:9px 5px;color:#5642aa;background:#f5f2ff;font-size:.85rem;border-radius:8px}
+#scanSummary span{display:inline-flex;align-items:center;gap:6px}
+#importStatus{font-size:.875rem;line-height:1.55;overflow-wrap:anywhere}
+#importStatus progress{display:block;width:100%;accent-color:var(--accent);margin-top:7px;height:10px}
+.content .privacy{font-size:.83rem}
+#drop:disabled{opacity:.74}
+#drop img{max-height:125px}
+.layer-name span{min-width:0}
+.layer-name{overflow:hidden}
+.inner-list{max-height:230px;overflow:auto}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:30px;z-index:25;background:#272537;color:#fff;padding:13px 20px;font-size:.875rem;border-radius:12px;box-shadow:0 5px 25px #19153b22;text-align:center;width:max-content;max-width:90%}
 #shade{position:fixed;inset:0;z-index:9}
 @media(min-width:1600px){:root{--pad:25px}.section{gap:17px;padding-block:25px}.layer{height:42px}}

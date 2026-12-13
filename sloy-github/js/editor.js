@@ -1,9 +1,10 @@
 'use strict';
 
-const storeKey='sloy.demo.1';
+const storeKey='sloy.editor.2';
 function readDraft(){
   try{
     const p=JSON.parse(localStorage.getItem(storeKey));
+    if(p?.kind==='scan'&&p.sections?.length&&p.items?.section1)return p;
     if(p?.items && Object.keys(defaults).every(k=>p.items[k])) return p;
   }catch{}
   return demoProject();
@@ -11,6 +12,18 @@ function readDraft(){
 let project=readDraft(), selected='headline', activeTab='props', mode='edit', fileType='html';
 let viewport=1440, scale=1, customZoom=null, pan=false;
 let expanded=new Set(['hero']);
+function bindLayers(reset=false){
+  useProjectLayers(project);
+  if(reset||!layers[selected]){
+    selected=project.kind==='scan'?(Object.keys(layers).find(k=>layers[k][2]==='h1')||
+      Object.keys(layers).find(k=>'text' in project.items[k])||roots[0]):'headline';
+    expanded=new Set(groups.filter(g=>layers[g][3].includes(selected)));
+    activeTab='props';
+    $('#propsTab').setAttribute('aria-pressed','true');
+    $('#checksTab').setAttribute('aria-pressed','false');
+    report=null;
+  }
+}
 let undoList=[], redoList=[], previousField='', previousTime=0;
 let saveTimer, toastTimer;
 const canvas=$('#canvas'), space=$('#workspace'), inspector=$('#inspector');
@@ -47,10 +60,14 @@ function travel(step){
   const [from,to]=step===-1?[undoList,redoList]:[redoList,undoList];
   if(!from.length) return;
   to.push(project);
+  const last=project;
   project=from.pop();
+  const swapped=project.kind!==last.kind||project.source?.uri!==last.source?.uri;
+  bindLayers(swapped);
   previousField='';
   changed();
   updateUI();
+  if(swapped){setWidth(initialWidth());runChecks();}
 }
 function changed(){
   revision++;
@@ -76,6 +93,11 @@ function updateUI(){
   document.title=project.name+' — Слой';
   $('#filename').textContent=project.source?.name||'altai.webp';
   $('#thumbImage').src=project.source?.uri||'assets/reference.webp';
+  $('#scanSummary').hidden=project.kind!=='scan';
+  if(project.kind==='scan'){
+    const n=project.stats;
+    $('#scanSummary').innerHTML=`<span title="Текстовые слои">${icon('Type',15)} ${Number(n.texts)}</span><span title="Кнопки">${icon('RectangleHorizontal',16)} ${Number(n.buttons)}</span><span title="Изображения">${icon('Image',16)} ${Number(n.photos)}</span>`;
+  }
   $('#undo').disabled=!undoList.length;
   $('#redo').disabled=!redoList.length;
   renderTree();
@@ -142,10 +164,12 @@ function renderTree(){
   fold.title=expanded.size?'Свернуть все слои':'Развернуть все слои';
   function branch(k){
     const [label,symbol,,kids]=layers[k], open=expanded.has(k), hide=project.items[k].hidden;
+    const row=project.items[k];
+    const title=project.kind==='scan'&&!kids?(row.text||row.alt||label):label;
     return `<div class="branch">
     <div class="layer row ${k===selected?'current':''} ${hide?'muted':''}">
       ${kids?`<button class="twist" aria-expanded="${open}" title="${open?'Свернуть':'Развернуть'}" onclick="toggle('${k}')">${icon(open?'ChevronDown':'ChevronRight',15)}</button>`:'<span class="twist"></span>'}
-      <button class="layer-name" onclick="selectLayer('${k}',true)">${icon(symbol,17)}<span>${label}</span></button>
+      <button class="layer-name" title="${escapeHTML(title)}" onclick="selectLayer('${k}',true)">${icon(symbol,17)}<span>${escapeHTML(title)}</span></button>
       <button class="eye" title="${hide?'Показать':'Скрыть'} слой" onclick="setHidden('${k}')">${icon(hide?'EyeOff':'Eye',15)}</button>
     </div>
     ${kids&&open?`<div class="children">${kids.map(branch).join('')}</div>`:''}</div>`;
@@ -168,6 +192,10 @@ function selectLayer(k,scroll=false){
     if(scroll) reveal();
     $('.current')?.scrollIntoView({block:'nearest'});
   });
+}
+function initialWidth(){
+  if(innerWidth<660||project.width<=620)return 390;
+  return project.width?sizes.slice(0,3).sort((a,b)=>Math.abs(a-project.width)-Math.abs(b-project.width))[0]:1440;
 }
 function setWidth(w){
   viewport=w;customZoom=null;
@@ -238,9 +266,13 @@ space.addEventListener('pointermove',e=>{if(grip)space.scrollTo(grip[0]-e.client
 space.addEventListener('lostpointercapture',()=>grip=null);
 function setupCanvas(){
   const d=canvas.contentDocument;
+  d.addEventListener('paste',event=>{
+    const file=Array.from(event.clipboardData?.files||[]).find(f=>/^image\/(png|jpeg)$/.test(f.type));
+    if(file&&!dialog.open){event.preventDefault();importDialog(file);}
+  });
   d.addEventListener('click',e=>{
     e.preventDefault();
-    const id=e.target.closest('[id]')?.id||'background';
+    const id=e.target.closest('[id]')?.id||(project.kind==='scan'?roots[0]:'background');
     selectLayer(id==='hero'?'background':id);
   });
   d.addEventListener('dblclick',e=>{
@@ -323,10 +355,11 @@ function renderInspector(){
       <button class="square" title="Сбросить свойства слоя" onclick="resetLayer()">${icon('RotateCcw',16)}</button></div>
     ${f.hidden?`<p class="notice">Слой скрыт. <button onclick="setHidden('${id}')">Показать</button></p>`:''}
     ${helpFix(id)}
+    ${text&&project.kind==='scan'?importControls(f):''}
     ${text?`<label class="field">Текст
-      <textarea id="content" rows="${id==='aboutText'?5:id==='menu'?3:2}" data-key="text" maxlength="${id==='aboutText'?1000:240}">${escapeHTML(f.text)}</textarea></label>
+      <textarea id="content" rows="${id==='aboutText'?5:id==='menu'?3:2}" data-key="text" maxlength="${id==='aboutText'||project.kind==='scan'?1500:240}">${escapeHTML(f.text)}</textarea></label>
       ${id==='menu'?'<p>Три ссылки, каждая с новой строки.</p>':''}`:''}
-    ${photos.includes(id)?`<img class="asset" src="${f.asset||localURLs[files[id]]}" alt="">
+    ${photos.includes(id)?`<img class="asset" src="${f.asset||project.resources?.[id]||localURLs[files[id]]}" alt="">
       <button class="btn wide" onclick="pickReplacement()">${icon('Replace')}Заменить фото</button>
       <label class="field">Описание фото<input data-key="alt" value="${escapeHTML(f.alt)}" maxlength="180"></label>
       ${num('position','Фокус по горизонтали',0,100,'%')}
@@ -347,6 +380,7 @@ function renderInspector(){
       ${'radius' in f?num('radius','Скругление',0,120):''}</div>`:''}
     <div class="section">
       <h3>Расположение</h3>
+      ${project.kind==='scan'&&'width' in f?`<div class="pair">${num('width','Ширина',1,4200)}${f.role==='button'||f.role==='img'?num('height','Высота',1,6000):num('left','Слева',0,4200)}</div>`:''}
       <div class="pair">${num('x','Сдвиг X',-1440,1440)}${num('y','Сдвиг Y',-900,900)}</div>
       ${id==='cards'?num('gap','Промежуток',0,100):''}
       ${mobility.includes(id)?num('mobileWidth','Ширина на телефоне',0,1200)+'<p>0 — автоматическая ширина.</p>':''}
@@ -354,9 +388,38 @@ function renderInspector(){
   const size=inspector.querySelector('[data-key="size"]');
   if(size) size.setAttribute('aria-label','Размер шрифта');
 }
+function importControls(f){
+  const types=['h1','h2','p','button'];
+  return `<label class="field">Тип слоя
+    <select onchange="convertRole(this.value)" id="roleChoice">
+      ${types.map(role=>`<option value="${role}" ${f.role===role?'selected':''}>${roleNames[role]} · ${role.toUpperCase()}</option>`).join('')}
+    </select></label>
+    ${f.role==='button'?`<label class="field">Переход при нажатии
+      <select data-key="link"><option value="">Без действия</option>
+      ${project.sections.map(({id},i)=>`<option value="${id}" ${id===f.link?'selected':''}>Секция ${i+1}</option>`).join('')}</select>
+    </label>`:''}
+    ${f.confidence<83?'<p class="notice">Проверьте текст по исходнику. Распознавание могло ошибиться.</p>':''}`;
+}
+function convertRole(role){
+  const item=project.items[selected];
+  if(item.role===role||!['h1','h2','p','button'].includes(role))return;
+  record();
+  if(role==='button'){
+    Object.assign(item,{fill:'#6045D9',color:'#FFFFFF',radius:8,link:'',mobileWidth:0,align:'center',
+      height:Math.round(item.size*2.35),width:Math.min(project.width-item.left,item.width+Math.ceil(item.size*1.6))});
+  }else if(item.role==='button'){
+    const orig=project.original[selected];
+    for(const k of ['fill','radius','link','mobileWidth'])delete item[k];
+    item.color=orig.role==='button'?'#222233':orig.color;
+  }
+  item.role=role;
+  useProjectLayers(project);
+  changed();renderTree();renderInspector();
+}
 function resetLayer(){
   record();
-  project.items[selected]=structuredClone(defaults[selected]);
+  project.items[selected]=structuredClone((project.original||defaults)[selected]);
+  useProjectLayers(project);
   changed();renderInspector();renderTree();
 }
 function editValue(e){
@@ -383,6 +446,7 @@ function editValue(e){
     inspector.querySelector(`[data-hex="${key}"]`).value=v;
   }
   changeField(key,v,true);
+  if(project.kind==='scan'&&(key==='text'||key==='alt'))renderTree();
   if(key==='mobileWidth'&&e.type==='change')renderInspector();
 }
 inspector.addEventListener('input',editValue);
@@ -401,9 +465,10 @@ document.addEventListener('keydown',keys);
 window.addEventListener('resize',()=>{layout();if(innerWidth>1120)drawer('');});
 window.addEventListener('pagehide',save);
 function initialize(){
+  bindLayers(true);
   paint();
   setupCanvas();
-  setWidth(innerWidth<660?390:1440);
+  setWidth(initialWidth());
   updateUI();
   save();
   runChecks();
